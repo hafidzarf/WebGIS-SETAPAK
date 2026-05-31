@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WebGIS Hutan Desa Setapak</title>
+
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #f6f7f4;
+      color: #1f2933;
+    }
+
+    .app {
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    .sidebar {
+      background: #ffffff;
+      border-right: 1px solid #d9ded5;
+      padding: 16px;
+      overflow-y: auto;
+      z-index: 999;
+    }
+
+    .sidebar h1 {
+      font-size: 20px;
+      margin: 0 0 6px;
+      color: #1f4d2b;
+    }
+
+    .subtitle {
+      font-size: 13px;
+      color: #667085;
+      line-height: 1.5;
+      margin-bottom: 16px;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .summary-card {
+      background: #f0f7ed;
+      border: 1px solid #d8ead1;
+      border-radius: 10px;
+      padding: 12px;
+    }
+
+    .summary-card .label {
+      font-size: 12px;
+      color: #667085;
+      margin-bottom: 4px;
+    }
+
+    .summary-card .value {
+      font-size: 18px;
+      font-weight: 700;
+      color: #1f4d2b;
+    }
+
+    .control-box {
+      border: 1px solid #e0e4dc;
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 16px;
+      background: #fafcf8;
+    }
+
+    .control-box label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      color: #344054;
+      margin-bottom: 6px;
+    }
+
+    select, input {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #cfd6c9;
+      border-radius: 8px;
+      background: #ffffff;
+      margin-bottom: 10px;
+      font-size: 13px;
+    }
+
+    .top-list {
+      display: grid;
+      gap: 8px;
+    }
+
+    .top-item {
+      border: 1px solid #e0e4dc;
+      background: #ffffff;
+      border-radius: 10px;
+      padding: 10px;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+
+    .top-item:hover {
+      background: #eef7ea;
+      border-color: #8bc27d;
+    }
+
+    .top-item-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #1f4d2b;
+      margin-bottom: 4px;
+    }
+
+    .top-item-meta {
+      font-size: 12px;
+      color: #667085;
+    }
+
+    #map {
+      height: 100vh;
+      width: 100%;
+    }
+
+    .table-panel {
+      position: absolute;
+      left: 380px;
+      right: 20px;
+      bottom: 20px;
+      max-height: 260px;
+      background: #ffffff;
+      border-radius: 12px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+      overflow: hidden;
+      z-index: 1000;
+      border: 1px solid #d9ded5;
+    }
+
+    .table-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 12px;
+      background: #1f4d2b;
+      color: white;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .table-wrapper {
+      overflow: auto;
+      max-height: 220px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    th, td {
+      padding: 8px 10px;
+      border-bottom: 1px solid #edf0ea;
+      white-space: nowrap;
+      text-align: left;
+    }
+
+    th {
+      background: #f4f7f1;
+      position: sticky;
+      top: 0;
+      cursor: pointer;
+      color: #344054;
+    }
+
+    tr:hover {
+      background: #f0f7ed;
+      cursor: pointer;
+    }
+
+    .legend {
+      background: white;
+      padding: 10px 12px;
+      border-radius: 8px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .legend span {
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      background: #4f9d50;
+      border: 1px solid #1f4d2b;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+
+    @media (max-width: 900px) {
+      .app { grid-template-columns: 1fr; }
+      .sidebar {
+        height: 45vh;
+        border-right: none;
+        border-bottom: 1px solid #d9ded5;
+      }
+      #map { height: 55vh; }
+      .table-panel { display: none; }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <h1>WebGIS Hutan Desa Setapak</h1>
+      <div class="subtitle">
+        Visualisasi sederhana data hutan desa. Klik polygon untuk melihat popup, gunakan search, tabel atribut, dan Top 5 data.
+      </div>
+
+      <div class="summary-grid">
+        <div class="summary-card">
+          <div class="label">Total Data</div>
+          <div class="value" id="totalData">-</div>
+        </div>
+        <div class="summary-card">
+          <div class="label">Total Luas PPHD</div>
+          <div class="value" id="totalLuas">-</div>
+        </div>
+      </div>
+
+      <div class="control-box">
+        <label for="searchInput">Cari Nama Desa / Lembaga / No SK</label>
+        <input id="searchInput" type="text" placeholder="Contoh: Batu Ampar" />
+
+        <label for="sortField">Top 5 berdasarkan kolom</label>
+        <select id="sortField">
+          <option value="NAMA_DESA">NAMA_DESA</option>
+          <option value="NAMA_KEC">NAMA_KEC</option>
+          <option value="NAMA_LD">NAMA_LD</option>
+          <option value="NO_SK_PPHD">NO_SK_PPHD</option>
+          <option value="LUAS_PPHD">LUAS_PPHD</option>
+          <option value="LUAS_HL">LUAS_HL</option>
+          <option value="LUAS_HPT">LUAS_HPT</option>
+          <option value="LUAS_HP">LUAS_HP</option>
+          <option value="LUAS_HPK">LUAS_HPK</option>
+        </select>
+
+        <label for="sortOrder">Urutan</label>
+        <select id="sortOrder">
+          <option value="asc">A-Z / terkecil</option>
+          <option value="desc">Z-A / terbesar</option>
+        </select>
+      </div>
+
+      <div class="control-box">
+        <label>Top 5 Data</label>
+        <div class="top-list" id="topList"></div>
+      </div>
+    </aside>
+
+    <main>
+      <div id="map"></div>
+
+      <div class="table-panel">
+        <div class="table-header">
+          <span>Atribut Data Hutan Desa</span>
+          <span id="tableInfo">Klik header untuk sorting</span>
+        </div>
+        <div class="table-wrapper">
+          <table id="attributeTable">
+            <thead></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <script>
+    const map = L.map('map').setView([-2.5, 118], 5);
+
+    const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+
+    const esriImagery = L.tileLayer(
+      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      { maxZoom: 19, attribution: 'Tiles &copy; Esri' }
+    );
+
+    L.control.layers({
+      'OpenStreetMap': osm,
+      'Esri Imagery': esriImagery
+    }, null, { collapsed: true }).addTo(map);
+
+    let geojsonData = null;
+    let hutanLayer = null;
+    let selectedLayer = null;
+    let currentFeatures = [];
+
+    const tableFields = [
+      'NAMA_KEC',
+      'NAMA_DESA',
+      'NAMA_LD',
+      'NO_SK_PPHD',
+      'TGL_SK_PPH',
+      'LUAS_HL',
+      'LUAS_HPT',
+      'LUAS_HP',
+      'LUAS_HPK',
+      'LUAS_PPHD'
+    ];
+
+    const geojsonPath = 'data/hutan_desa.geojson';
+
+    function defaultStyle() {
+      return {
+        color: '#1f4d2b',
+        weight: 1.2,
+        fillColor: '#4f9d50',
+        fillOpacity: 0.55
+      };
+    }
+
+    function highlightStyle() {
+      return {
+        color: '#f59e0b',
+        weight: 3,
+        fillColor: '#fbbf24',
+        fillOpacity: 0.75
+      };
+    }
+
+    function safeValue(value) {
+      return value === null || value === undefined || value === '' ? '-' : value;
+    }
+
+    function toNumber(value) {
+      const number = Number(value);
+      return isNaN(number) ? 0 : number;
+    }
+
+    function formatNumber(value) {
+      return Number(value || 0).toLocaleString('id-ID', { maximumFractionDigits: 2 });
+    }
+
+    function getPopupContent(props) {
+      return `
+        <div style="min-width:220px">
+          <b>${safeValue(props.NAMA_LD)}</b><br><br>
+          <b>Kecamatan:</b> ${safeValue(props.NAMA_KEC)}<br>
+          <b>Nama LD:</b> ${safeValue(props.NAMA_LD)}<br>
+          <b>No SK PPHD:</b> ${safeValue(props.NO_SK_PPHD)}<br>
+          <b>Luas PPHD:</b> ${formatNumber(props.LUAS_PPHD)} ha
+        </div>
+      `;
+    }
+
+    function zoomToFeature(feature) {
+      hutanLayer.eachLayer(layer => {
+        if (layer.feature === feature) {
+          if (selectedLayer) selectedLayer.setStyle(defaultStyle());
+          selectedLayer = layer;
+          layer.setStyle(highlightStyle());
+          map.fitBounds(layer.getBounds(), { padding: [30, 30] });
+          layer.openPopup();
+        }
+      });
+    }
+
+    function renderSummary(features) {
+      const totalData = features.length;
+      const totalLuas = features.reduce((sum, feature) => {
+        return sum + toNumber(feature.properties.LUAS_PPHD);
+      }, 0);
+
+      document.getElementById('totalData').textContent = totalData;
+      document.getElementById('totalLuas').textContent = `${formatNumber(totalLuas)} ha`;
+    }
+
+    function renderTopList(features) {
+      const field = document.getElementById('sortField').value;
+      const order = document.getElementById('sortOrder').value;
+      const listEl = document.getElementById('topList');
+
+      const sorted = [...features].sort((a, b) => {
+        const aValue = a.properties[field];
+        const bValue = b.properties[field];
+
+        const aNum = Number(aValue);
+        const bNum = Number(bValue);
+
+        let result;
+        if (!isNaN(aNum) && !isNaN(bNum)) {
+          result = aNum - bNum;
+        } else {
+          result = String(aValue || '').localeCompare(String(bValue || ''));
+        }
+
+        return order === 'asc' ? result : -result;
+      }).slice(0, 5);
+
+      listEl.innerHTML = '';
+
+      sorted.forEach((feature, index) => {
+        const props = feature.properties;
+        const item = document.createElement('div');
+        item.className = 'top-item';
+        item.innerHTML = `
+          <div class="top-item-title">${index + 1}. ${safeValue(props.NAMA_LD)}</div>
+          <div class="top-item-meta">Kecamatan: ${safeValue(props.NAMA_KEC)}</div>
+          <div class="top-item-meta">${field}: ${safeValue(props[field])}</div>
+        `;
+        item.addEventListener('click', () => zoomToFeature(feature));
+        listEl.appendChild(item);
+      });
+    }
+
+    function renderTable(features) {
+      const thead = document.querySelector('#attributeTable thead');
+      const tbody = document.querySelector('#attributeTable tbody');
+
+      thead.innerHTML = '';
+      tbody.innerHTML = '';
+
+      const headerRow = document.createElement('tr');
+      tableFields.forEach(field => {
+        const th = document.createElement('th');
+        th.textContent = field;
+        th.addEventListener('click', () => {
+          document.getElementById('sortField').value = field;
+          renderTopList(currentFeatures);
+        });
+        headerRow.appendChild(th);
+      });
+      thead.appendChild(headerRow);
+
+      features.forEach(feature => {
+        const tr = document.createElement('tr');
+        tableFields.forEach(field => {
+          const td = document.createElement('td');
+          td.textContent = safeValue(feature.properties[field]);
+          tr.appendChild(td);
+        });
+        tr.addEventListener('click', () => zoomToFeature(feature));
+        tbody.appendChild(tr);
+      });
+
+      document.getElementById('tableInfo').textContent = `${features.length} data ditampilkan`;
+    }
+
+    function renderMap(features) {
+      if (hutanLayer) map.removeLayer(hutanLayer);
+
+      hutanLayer = L.geoJSON(features, {
+        style: defaultStyle,
+        onEachFeature: function(feature, layer) {
+          layer.bindPopup(getPopupContent(feature.properties));
+          layer.on('click', function() {
+            if (selectedLayer) selectedLayer.setStyle(defaultStyle());
+            selectedLayer = layer;
+            layer.setStyle(highlightStyle());
+          });
+        }
+      }).addTo(map);
+
+      if (features.length > 0) {
+        map.fitBounds(hutanLayer.getBounds(), { padding: [30, 30] });
+      }
+    }
+
+    function updateDashboard(features) {
+      currentFeatures = features;
+      renderSummary(features);
+      renderTopList(features);
+      renderTable(features);
+      renderMap(features);
+    }
+
+    function filterData() {
+      const keyword = document.getElementById('searchInput').value.toLowerCase();
+
+      const filtered = geojsonData.features.filter(feature => {
+        const props = feature.properties;
+        const namaKec = String(props.NAMA_KEC || '').toLowerCase();
+        const namaDesa = String(props.NAMA_DESA || '').toLowerCase();
+        const namaLd = String(props.NAMA_LD || '').toLowerCase();
+        const noSk = String(props.NO_SK_PPHD || '').toLowerCase();
+
+        return (
+          namaKec.includes(keyword) ||
+          namaDesa.includes(keyword) ||
+          namaLd.includes(keyword) ||
+          noSk.includes(keyword)
+        );
+      });
+
+      updateDashboard(filtered);
+    }
+
+    fetch(geojsonPath)
+      .then(response => {
+        if (!response.ok) {
+          throw new Error('GeoJSON tidak ditemukan. Pastikan file ada di folder data/hutan_desa.geojson');
+        }
+        return response.json();
+      })
+      .then(data => {
+        geojsonData = data;
+        updateDashboard(geojsonData.features);
+      })
+      .catch(error => {
+        alert(error.message);
+        console.error(error);
+      });
+
+    document.getElementById('searchInput').addEventListener('input', filterData);
+    document.getElementById('sortField').addEventListener('change', () => renderTopList(currentFeatures));
+    document.getElementById('sortOrder').addEventListener('change', () => renderTopList(currentFeatures));
+
+    const legend = L.control({ position: 'bottomright' });
+    legend.onAdd = function() {
+      const div = L.DomUtil.create('div', 'legend');
+      div.innerHTML = '<span></span> Area Hutan Desa';
+      return div;
+    };
+    legend.addTo(map);
+  </script>
+</body>
+</html>
